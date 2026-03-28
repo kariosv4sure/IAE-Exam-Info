@@ -1,0 +1,371 @@
+{% extends "base.html" %}
+
+{% block title %}Home - No.1 Exam Preparation Portal{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero">
+    <div class="container">
+        <h1>Welcome to IAE Exam Info</h1>
+        <p>Your Ultimate Destination for JAMB, WAEC, NECO, NABTEB, IJMB & JUPEB Success</p>
+        <div class="hero-stats">
+            <div class="stat">
+                <i class="fas fa-users"></i>
+                <span>100,000+</span>
+                <small>Active Students</small>
+            </div>
+            <div class="stat">
+                <i class="fas fa-file-alt"></i>
+                <span>500+</span>
+                <small>Study Materials</small>
+            </div>
+            <div class="stat">
+                <i class="fas fa-robot"></i>
+                <span>24/7</span>
+                <small>AI Assistance</small>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="container">
+    <!-- Category Filters -->
+    <div class="category-filters">
+        <h3><i class="fas fa-filter"></i> Filter by Exam Category</h3>
+        <div class="category-buttons">
+            <a href="{{ url_for('index') }}" class="category-btn {% if not request.args.get('category') %}active{% endif %}">
+                <i class="fas fa-th-large"></i>
+                <span>All Posts</span>
+            </a>
+            {% for category in categories %}
+            <a href="{{ url_for('index', category=category.id) }}" class="category-btn" data-category-id="{{ category.id }}">
+                {% if category.logo %}
+                <img src="{{ url_for('static', filename='images/' + category.logo) }}" alt="{{ category.name }}" onerror="this.style.display='none'">
+                {% else %}
+                <i class="fas fa-book"></i>
+                {% endif %}
+                <span>{{ category.name }}</span>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Posts Grid -->
+    {% if posts %}
+    <div class="posts-grid">
+        {% for post in posts %}
+        <article class="post-card">
+            <div class="post-card-inner">
+                {% if post.category %}
+                <div class="category-badge">
+                    {% if post.category.logo %}
+                    <img src="{{ url_for('static', filename='images/' + post.category.logo) }}" alt="{{ post.category.name }}" class="badge-logo">
+                    {% endif %}
+                    <span>{{ post.category.name }}</span>
+                </div>
+                {% endif %}
+                
+                <h3>
+                    <a href="{{ url_for('view_post', post_id=post.id) }}">{{ post.title }}</a>
+                </h3>
+                
+                <div class="post-excerpt">
+                    {{ post.content[:150]|safe }}{% if post.content|length > 150 %}...{% endif %}
+                </div>
+                
+                <div class="post-meta">
+                    <div class="post-date">
+                        <i class="far fa-calendar-alt"></i>
+                        {{ post.created_at.strftime('%B %d, %Y') }}
+                    </div>
+                    <div class="post-stats">
+                        <span class="post-comments">
+                            <i class="far fa-comment"></i>
+                            {{ post.comments|length }}
+                        </span>
+                        <span class="post-reactions">
+                            <i class="far fa-heart"></i>
+                            {{ post.reactions|length }}
+                        </span>
+                    </div>
+                </div>
+                
+                <a href="{{ url_for('view_post', post_id=post.id) }}" class="read-more">
+                    Read More <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="no-posts">
+        <i class="fas fa-newspaper fa-3x"></i>
+        <h3>No Posts Yet</h3>
+        <p>Check back later for exam updates and study materials!</p>
+        {% if current_user.is_authenticated and current_user.is_admin %}
+        <a href="{{ url_for('create_post') }}" class="btn-primary">
+            <i class="fas fa-plus-circle"></i> Create First Post
+        </a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Featured Section -->
+    <div class="featured-section">
+        <div class="featured-grid">
+            <div class="featured-card">
+                <i class="fas fa-chalkboard-teacher fa-3x"></i>
+                <h3>Expert Study Guides</h3>
+                <p>Comprehensive study materials crafted by experienced educators</p>
+            </div>
+            <div class="featured-card">
+                <i class="fas fa-clock fa-3x"></i>
+                <h3>24/7 AI Support</h3>
+                <p>Get instant answers to your questions with our AI assistant</p>
+            </div>
+            <div class="featured-card">
+                <i class="fas fa-download fa-3x"></i>
+                <h3>Free Resources</h3>
+                <p>Download past questions, notes, and exam materials for free</p>
+            </div>
+            <div class="featured-card">
+                <i class="fas fa-users fa-3x"></i>
+                <h3>Community Support</h3>
+                <p>Join thousands of students preparing together</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Call to Action -->
+    {% if not current_user.is_authenticated %}
+    <div class="cta-section">
+        <div class="cta-content">
+            <h2>Ready to Ace Your Exams?</h2>
+            <p>Join our community of successful students and get access to premium study materials, AI assistance, and expert guidance.</p>
+            <div class="cta-buttons">
+                <a href="{{ url_for('register') }}" class="btn-primary btn-large">
+                    <i class="fas fa-user-plus"></i> Register Now - It's Free!
+                </a>
+                <a href="{{ url_for('login') }}" class="btn-secondary btn-large">
+                    <i class="fas fa-sign-in-alt"></i> Login to Your Account
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+/* Additional styles for index page */
+.hero-stats {
+    display: flex;
+    justify-content: center;
+    gap: 50px;
+    margin-top: 40px;
+    flex-wrap: wrap;
+}
+
+.stat {
+    text-align: center;
+    padding: 20px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 15px;
+    backdrop-filter: blur(10px);
+    min-width: 150px;
+}
+
+.stat i {
+    font-size: 2rem;
+    display: block;
+    margin-bottom: 10px;
+}
+
+.stat span {
+    font-size: 1.8rem;
+    font-weight: bold;
+    display: block;
+}
+
+.stat small {
+    font-size: 0.85rem;
+    opacity: 0.9;
+}
+
+.read-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 15px 20px 20px;
+    padding: 8px 0;
+    color: #8B4513;
+    text-decoration: none;
+    font-weight: 500;
+    transition: all 0.3s;
+}
+
+.read-more:hover {
+    gap: 12px;
+    color: #D2691E;
+}
+
+.post-card-inner {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.post-stats {
+    display: flex;
+    gap: 15px;
+}
+
+.post-stats span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.no-posts {
+    text-align: center;
+    padding: 80px 20px;
+    background: white;
+    border-radius: 20px;
+    margin: 40px 0;
+}
+
+.no-posts i {
+    color: #8B4513;
+    margin-bottom: 20px;
+}
+
+.no-posts h3 {
+    color: #4A2512;
+    margin-bottom: 10px;
+}
+
+.featured-section {
+    margin: 60px 0;
+}
+
+.featured-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 30px;
+}
+
+.featured-card {
+    text-align: center;
+    padding: 30px;
+    background: white;
+    border-radius: 15px;
+    transition: all 0.3s;
+}
+
+.featured-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+}
+
+.featured-card i {
+    color: #8B4513;
+    margin-bottom: 15px;
+}
+
+.featured-card h3 {
+    color: #4A2512;
+    margin-bottom: 10px;
+}
+
+.featured-card p {
+    color: #666;
+}
+
+.cta-section {
+    background: linear-gradient(135deg, #8B4513, #A0522D);
+    border-radius: 20px;
+    padding: 50px;
+    margin: 60px 0;
+    text-align: center;
+    color: white;
+}
+
+.cta-content h2 {
+    font-size: 2rem;
+    margin-bottom: 15px;
+}
+
+.cta-content p {
+    margin-bottom: 30px;
+    font-size: 1.1rem;
+    opacity: 0.95;
+}
+
+.cta-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.btn-large {
+    padding: 15px 35px;
+    font-size: 1.1rem;
+}
+
+.btn-secondary {
+    background: transparent;
+    border: 2px solid white;
+    color: white;
+    padding: 12px 35px;
+    border-radius: 50px;
+    text-decoration: none;
+    font-weight: 500;
+    transition: all 0.3s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-secondary:hover {
+    background: white;
+    color: #8B4513;
+    transform: translateY(-2px);
+}
+
+.badge-logo {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+    margin-right: 5px;
+}
+
+@media (max-width: 768px) {
+    .hero-stats {
+        gap: 20px;
+    }
+    
+    .stat {
+        min-width: 120px;
+        padding: 15px;
+    }
+    
+    .stat span {
+        font-size: 1.3rem;
+    }
+    
+    .cta-section {
+        padding: 30px 20px;
+    }
+    
+    .cta-content h2 {
+        font-size: 1.5rem;
+    }
+    
+    .featured-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+}
+</style>
+{% endblock %}

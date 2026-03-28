@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+
+{% block title %}Register - Join IAE Exam Info{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-icon">
+                <i class="fas fa-user-plus"></i>
+            </div>
+            <h2>Create Account</h2>
+            <p>Join thousands of students preparing for success</p>
+        </div>
+        
+        <form method="POST" action="{{ url_for('register') }}" class="auth-form" id="registerForm">
+            <div class="form-group">
+                <label for="username">
+                    <i class="fas fa-user"></i> Username
+                </label>
+                <input type="text" id="username" name="username" required 
+                       placeholder="Choose a username"
+                       autocomplete="username"
+                       minlength="3"
+                       maxlength="80">
+                <div class="input-focus-effect"></div>
+                <small class="form-hint">Minimum 3 characters</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="email">
+                    <i class="fas fa-envelope"></i> Email Address
+                </label>
+                <input type="email" id="email" name="email" required 
+                       placeholder="Enter your email"
+                       autocomplete="email">
+                <div class="input-focus-effect"></div>
+                <small class="form-hint">We'll never share your email</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">
+                    <i class="fas fa-lock"></i> Password
+                </label>
+                <div class="password-wrapper">
+                    <input type="password" id="password" name="password" required 
+                           placeholder="Create a strong password"
+                           autocomplete="new-password"
+                           minlength="6">
+                    <button type="button" class="toggle-password" onclick="togglePassword()">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+                <div class="password-strength" id="passwordStrength">
+                    <div class="strength-bar"></div>
+                    <span class="strength-text"></span>
+                </div>
+                <small class="form-hint">Minimum 6 characters</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="confirm_password">
+                    <i class="fas fa-check-circle"></i> Confirm Password
+                </label>
+                <div class="password-wrapper">
+                    <input type="password" id="confirm_password" name="confirm_password" required 
+                           placeholder="Confirm your password">
+                    <button type="button" class="toggle-password" onclick="toggleConfirmPassword()">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+                <div class="password-match" id="passwordMatch"></div>
+            </div>
+            
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" name="terms" id="terms" required>
+                    <span class="checkmark"></span>
+                    I agree to the <a href="#" class="terms-link">Terms of Service</a> and 
+                    <a href="#" class="privacy-link">Privacy Policy</a>
+                </label>
+            </div>
+            
+            <button type="submit" class="btn-auth" id="registerBtn">
+                <i class="fas fa-user-plus"></i> Create Free Account
+            </button>
+        </form>
+        
+        <div class="auth-footer">
+            <p>Already have an account? <a href="{{ url_for('login') }}">Login Here</a></p>
+        </div>
+        
+        <div class="auth-features">
+            <div class="feature-item">
+                <i class="fas fa-gem"></i>
+                <span>Free Forever</span>
+            </div>
+            <div class="feature-item">
+                <i class="fas fa-infinity"></i>
+                <span>Unlimited Access</span>
+            </div>
+            <div class="feature-item">
+                <i class="fas fa-trophy"></i>
+                <span>Exam Success</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Additional styles for register page */
+.password-strength {
+    margin-top: 8px;
+    height: 4px;
+    background: #F0E0CC;
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+}
+
+.strength-bar {
+    height: 100%;
+    width: 0;
+    transition: all 0.3s;
+    border-radius: 2px;
+}
+
+.strength-text {
+    display: block;
+    font-size: 0.75rem;
+    margin-top: 5px;
+    color: #666;
+}
+
+.password-match {
+    font-size: 0.75rem;
+    margin-top: 5px;
+}
+
+.password-match.match-success {
+    color: #4CAF50;
+}
+
+.password-match.match-error {
+    color: #f44336;
+}
+
+.form-hint {
+    display: block;
+    font-size: 0.7rem;
+    color: #999;
+    margin-top: 5px;
+}
+
+.terms-link, .privacy-link {
+    color: #8B4513;
+    text-decoration: none;
+}
+
+.terms-link:hover, .privacy-link:hover {
+    text-decoration: underline;
+}
+
+.btn-auth:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+    .auth-card {
+        padding: 30px 25px;
+    }
+}
+</style>
+
+<script>
+function togglePassword() {
+    const passwordInput = document.getElementById('password');
+    const toggleBtn = document.querySelector('#password + .toggle-password i');
+    
+    if (passwordInput.type === 'password') {
+        passwordInput.type = 'text';
+        toggleBtn.classList.remove('fa-eye');
+        toggleBtn.classList.add('fa-eye-slash');
+    } else {
+        passwordInput.type = 'password';
+        toggleBtn.classList.remove('fa-eye-slash');
+        toggleBtn.classList.add('fa-eye');
+    }
+}
+
+function toggleConfirmPassword() {
+    const confirmInput = document.getElementById('confirm_password');
+    const toggleBtn = document.querySelector('#confirm_password + .toggle-password i');
+    
+    if (confirmInput.type === 'password') {
+        confirmInput.type = 'text';
+        toggleBtn.classList.remove('fa-eye');
+        toggleBtn.classList.add('fa-eye-slash');
+    } else {
+        confirmInput.type = 'password';
+        toggleBtn.classList.remove('fa-eye-slash');
+        toggleBtn.classList.add('fa-eye');
+    }
+}
+
+// Password strength checker
+const passwordInput = document.getElementById('password');
+const confirmInput = document.getElementById('confirm_password');
+const strengthBar = document.querySelector('.strength-bar');
+const strengthText = document.querySelector('.strength-text');
+
+passwordInput.addEventListener('input', function() {
+    const password = this.value;
+    let strength = 0;
+    let message = '';
+    let color = '';
+    
+    if (password.length >= 6) strength += 1;
+    if (password.length >= 10) strength += 1;
+    if (/[A-Z]/.test(password)) strength += 1;
+    if (/[0-9]/.test(password)) strength += 1;
+    if (/[^A-Za-z0-9]/.test(password)) strength += 1;
+    
+    switch(strength) {
+        case 0:
+        case 1:
+            message = 'Very Weak';
+            color = '#f44336';
+            break;
+        case 2:
+            message = 'Weak';
+            color = '#ff9800';
+            break;
+        case 3:
+            message = 'Good';
+            color = '#2196F3';
+            break;
+        case 4:
+            message = 'Strong';
+            color = '#4caf50';
+            break;
+        case 5:
+            message = 'Very Strong';
+            color = '#00c853';
+            break;
+    }
+    
+    if (password.length === 0) {
+        message = '';
+        strengthBar.style.width = '0%';
+        strengthText.textContent = '';
+    } else {
+        strengthBar.style.width = `${(strength / 5) * 100}%`;
+        strengthBar.style.backgroundColor = color;
+        strengthText.textContent = `Password Strength: ${message}`;
+    }
+});
+
+// Password match checker
+function checkPasswordMatch() {
+    const password = passwordInput.value;
+    const confirm = confirmInput.value;
+    const matchDiv = document.getElementById('passwordMatch');
+    const registerBtn = document.getElementById('registerBtn');
+    
+    if (confirm.length > 0) {
+        if (password === confirm) {
+            matchDiv.textContent = '✓ Passwords match';
+            matchDiv.className = 'password-match match-success';
+            registerBtn.disabled = false;
+        } else {
+            matchDiv.textContent = '✗ Passwords do not match';
+            matchDiv.className = 'password-match match-error';
+            registerBtn.disabled = true;
+        }
+    } else {
+        matchDiv.textContent = '';
+        matchDiv.className = 'password-match';
+        registerBtn.disabled = true;
+    }
+}
+
+passwordInput.addEventListener('input', checkPasswordMatch);
+confirmInput.addEventListener('input', checkPasswordMatch);
+
+// Form validation before submit
+document.getElementById('registerForm').addEventListener('submit', function(e) {
+    const password = passwordInput.value;
+    const confirm = confirmInput.value;
+    const terms = document.getElementById('terms');
+    
+    if (password !== confirm) {
+        e.preventDefault();
+        alert('Passwords do not match!');
+        return false;
+    }
+    
+    if (!terms.checked) {
+        e.preventDefault();
+        alert('Please agree to the Terms of Service and Privacy Policy');
+        return false;
+    }
+    
+    if (password.length < 6) {
+        e.preventDefault();
+        alert('Password must be at least 6 characters long');
+        return false;
+    }
+});
+
+// Initialize button state
+checkPasswordMatch();
+</script>
+{% endblock %}

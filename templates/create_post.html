@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+
+{% block title %}Create New Post - Admin Panel{% endblock %}
+
+{% block content %}
+<div class="create-post-container">
+    <div class="container">
+        <div class="create-post-header">
+            <h1><i class="fas fa-plus-circle"></i> Create New Post</h1>
+            <p>Share exam tips, study materials, and updates with your students</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('create_post') }}" enctype="multipart/form-data" class="create-post-form">
+            <div class="form-card">
+                <div class="form-group">
+                    <label for="title"><i class="fas fa-heading"></i> Post Title</label>
+                    <input type="text" id="title" name="title" required 
+                           placeholder="Enter an attention-grabbing title..."
+                           autocomplete="off">
+                    <small class="form-hint">Example: "2026 JAMB UTME Latest Updates" or "WAEC Past Questions & Answers"</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="category_id"><i class="fas fa-tag"></i> Exam Category</label>
+                    <select id="category_id" name="category_id" required>
+                        <option value="">Select exam category</option>
+                        {% for category in categories %}
+                        <option value="{{ category.id }}">
+                            {{ category.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="content"><i class="fas fa-align-left"></i> Post Content</label>
+                    <textarea id="content" name="content" rows="15" required 
+                              placeholder="Write your post content here... You can use HTML tags for formatting"></textarea>
+                    <div class="editor-tools">
+                        <button type="button" onclick="insertTag('strong')"><i class="fas fa-bold"></i> Bold</button>
+                        <button type="button" onclick="insertTag('em')"><i class="fas fa-italic"></i> Italic</button>
+                        <button type="button" onclick="insertTag('ul')"><i class="fas fa-list-ul"></i> List</button>
+                        <button type="button" onclick="insertTag('p')"><i class="fas fa-paragraph"></i> Paragraph</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="media_files"><i class="fas fa-paperclip"></i> Attach Files</label>
+                    <input type="file" id="media_files" name="media_files" multiple accept="image/*,video/*,.pdf">
+                    <small class="form-hint">Allowed: Images (JPG, PNG, GIF), Videos (MP4, WebM), PDF files. Max 50MB each.</small>
+                    <div id="filePreview" class="file-preview"></div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn-primary">
+                        <i class="fas fa-publish"></i> Publish Post
+                    </button>
+                    <a href="{{ url_for('admin_dashboard') }}" class="btn-secondary">
+                        <i class="fas fa-times"></i> Cancel
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+.create-post-container {
+    background: linear-gradient(135deg, #FDF5E6 0%, #F9EBD9 100%);
+    min-height: 100vh;
+    padding: 40px 0 60px;
+}
+
+.create-post-header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.create-post-header h1 {
+    color: #8B4513;
+    font-size: 2.5rem;
+    margin-bottom: 10px;
+}
+
+.create-post-header p {
+    color: #666;
+    font-size: 1.1rem;
+}
+
+.form-card {
+    background: white;
+    border-radius: 20px;
+    padding: 40px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.form-group {
+    margin-bottom: 25px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: 600;
+    color: #4A2512;
+    font-size: 1rem;
+}
+
+.form-group label i {
+    color: #8B4513;
+    margin-right: 8px;
+}
+
+.form-group input[type="text"],
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 12px 15px;
+    border: 2px solid #E8D4B0;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 1rem;
+    transition: all 0.3s;
+}
+
+.form-group input[type="text"]:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    outline: none;
+    border-color: #8B4513;
+    box-shadow: 0 0 0 3px rgba(139,69,19,0.1);
+}
+
+.form-group textarea {
+    resize: vertical;
+}
+
+.form-group input[type="file"] {
+    padding: 10px;
+    border: 2px dashed #E8D4B0;
+    border-radius: 12px;
+    width: 100%;
+    cursor: pointer;
+}
+
+.form-hint {
+    display: block;
+    font-size: 0.75rem;
+    color: #999;
+    margin-top: 5px;
+}
+
+.editor-tools {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.editor-tools button {
+    background: #FDF5E6;
+    border: 1px solid #E8D4B0;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.editor-tools button:hover {
+    background: #8B4513;
+    color: white;
+    border-color: #8B4513;
+}
+
+.file-preview {
+    margin-top: 15px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.preview-item {
+    background: #FDF5E6;
+    padding: 8px 12px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+}
+
+.preview-item button {
+    background: #f44336;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.form-actions {
+    display: flex;
+    gap: 15px;
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid #F0E0CC;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #8B4513, #A0522D);
+    color: white;
+    border: none;
+    padding: 12px 30px;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(139,69,19,0.3);
+}
+
+.btn-secondary {
+    background: white;
+    color: #8B4513;
+    border: 2px solid #8B4513;
+    padding: 12px 30px;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-secondary:hover {
+    background: #8B4513;
+    color: white;
+}
+
+@media (max-width: 768px) {
+    .form-card {
+        padding: 25px;
+    }
+    
+    .create-post-header h1 {
+        font-size: 1.8rem;
+    }
+    
+    .form-actions {
+        flex-direction: column;
+    }
+    
+    .editor-tools {
+        flex-wrap: wrap;
+    }
+}
+</style>
+
+<script>
+// File preview
+document.getElementById('media_files').addEventListener('change', function(e) {
+    const preview = document.getElementById('filePreview');
+    preview.innerHTML = '';
+    const files = Array.from(this.files);
+    
+    files.forEach(file => {
+        const previewItem = document.createElement('div');
+        previewItem.className = 'preview-item';
+        previewItem.innerHTML = `
+            <i class="fas fa-file"></i>
+            <span>${file.name}</span>
+            <small>(${(file.size / 1024).toFixed(1)} KB)</small>
+            <button onclick="this.parentElement.remove()">✖</button>
+        `;
+        preview.appendChild(previewItem);
+    });
+});
+
+// Text editor helper
+function insertTag(tag) {
+    const textarea = document.getElementById('content');
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const text = textarea.value;
+    
+    let before = text.substring(0, start);
+    let selected = text.substring(start, end);
+    let after = text.substring(end);
+    
+    let wrapped = '';
+    if (tag === 'strong') {
+        wrapped = `<strong>${selected || 'bold text'}</strong>`;
+    } else if (tag === 'em') {
+        wrapped = `<em>${selected || 'italic text'}</em>`;
+    } else if (tag === 'ul') {
+        wrapped = `<ul>\n  <li>${selected || 'list item'}</li>\n</ul>`;
+    } else if (tag === 'p') {
+        wrapped = `<p>${selected || 'paragraph text'}</p>`;
+    }
+    
+    textarea.value = before + wrapped + after;
+    textarea.focus();
+    textarea.setSelectionRange(start + wrapped.length, start + wrapped.length);
+}
+</script>
+{% endblock %}

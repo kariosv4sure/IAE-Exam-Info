@@ -1,0 +1,367 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Post - Admin Panel{% endblock %}
+
+{% block content %}
+<div class="create-post-container">
+    <div class="container">
+        <div class="create-post-header">
+            <h1><i class="fas fa-edit"></i> Edit Post</h1>
+            <p>Update your post content and manage attachments</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('edit_post', post_id=post.id) }}" enctype="multipart/form-data" class="create-post-form">
+            <div class="form-card">
+                <div class="form-group">
+                    <label for="title"><i class="fas fa-heading"></i> Post Title</label>
+                    <input type="text" id="title" name="title" required
+                           value="{{ post.title }}"
+                           autocomplete="off">
+                </div>
+
+                <div class="form-group">
+                    <label for="category_id"><i class="fas fa-tag"></i> Exam Category</label>
+                    <select id="category_id" name="category_id" required>
+                        <option value="">Select exam category</option>
+                        {% for category in categories %}
+                        <option value="{{ category.id }}" {% if post.category_id == category.id %}selected{% endif %}>
+                            {{ category.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="content"><i class="fas fa-align-left"></i> Post Content</label>
+                    <textarea id="content" name="content" rows="15" required>{{ post.content }}</textarea>
+                </div>
+
+                {% if post.media %}
+                <div class="form-group">
+                    <label><i class="fas fa-paperclip"></i> Current Attachments</label>
+                    <div class="current-media">
+                        {% for media in post.media %}
+                        <div class="media-item">
+                            {% if media.file_type == 'images' %}
+                                <img src="/uploads/{{ media.file_type }}/{{ media.filename }}" alt="{{ media.filename }}">
+                                <a href="/uploads/{{ media.file_type }}/{{ media.filename }}" download class="download-media" title="Download">
+                                    <i class="fas fa-download"></i>
+                                </a>
+                            {% elif media.file_type == 'videos' %}
+                                <video controls>
+                                    <source src="/uploads/{{ media.file_type }}/{{ media.filename }}" type="video/mp4">
+                                </video>
+                            {% else %}
+                                <div class="doc-item">
+                                    <i class="fas fa-file-pdf"></i>
+                                    <span>{{ media.filename }}</span>
+                                    <a href="/uploads/{{ media.file_type }}/{{ media.filename }}" target="_blank" class="view-link">View</a>
+                                    <a href="{{ url_for('delete_media', media_id=media.id) }}" class="delete-link" onclick="return confirm('Delete this file?')">Delete</a>
+                                </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="media_files"><i class="fas fa-plus-circle"></i> Add More Files</label>
+                    <input type="file" id="media_files" name="media_files" multiple accept="image/*,video/*,.pdf">
+                    <small class="form-hint">Allowed: Images (JPG, PNG, GIF), Videos (MP4, WebM), PDF files. Max 50MB each.</small>
+                    <div id="filePreview" class="file-preview"></div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn-primary">
+                        <i class="fas fa-save"></i> Update Post
+                    </button>
+                    <a href="{{ url_for('admin_dashboard') }}" class="btn-secondary">
+                        <i class="fas fa-times"></i> Cancel
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+.create-post-container {
+    background: linear-gradient(135deg, #FDF5E6 0%, #F9EBD9 100%);
+    min-height: 100vh;
+    padding: 40px 0 60px;
+}
+
+.create-post-header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.create-post-header h1 {
+    color: #8B4513;
+    font-size: 2.5rem;
+    margin-bottom: 10px;
+}
+
+.create-post-header p {
+    color: #666;
+    font-size: 1.1rem;
+}
+
+.form-card {
+    background: white;
+    border-radius: 20px;
+    padding: 40px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.form-group {
+    margin-bottom: 25px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: 600;
+    color: #4A2512;
+    font-size: 1rem;
+}
+
+.form-group label i {
+    color: #8B4513;
+    margin-right: 8px;
+}
+
+.form-group input[type="text"],
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 12px 15px;
+    border: 2px solid #E8D4B0;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 1rem;
+    transition: all 0.3s;
+}
+
+.form-group input[type="text"]:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    outline: none;
+    border-color: #8B4513;
+    box-shadow: 0 0 0 3px rgba(139,69,19,0.1);
+}
+
+.form-group textarea {
+    resize: vertical;
+}
+
+.form-group input[type="file"] {
+    padding: 10px;
+    border: 2px dashed #E8D4B0;
+    border-radius: 12px;
+    width: 100%;
+    cursor: pointer;
+}
+
+.form-hint {
+    display: block;
+    font-size: 0.75rem;
+    color: #999;
+    margin-top: 5px;
+}
+
+.current-media {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 15px;
+    margin-top: 10px;
+}
+
+.media-item {
+    position: relative;
+    background: #FDF5E6;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.media-item img,
+.media-item video {
+    width: 100%;
+    border-radius: 10px;
+}
+
+.download-media {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(0,0,0,0.7);
+    color: white;
+    padding: 6px;
+    border-radius: 50%;
+    text-decoration: none;
+    transition: all 0.3s;
+}
+
+.download-media:hover {
+    background: #8B4513;
+    transform: scale(1.1);
+}
+
+.doc-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    background: #FDF5E6;
+    border-radius: 10px;
+}
+
+.doc-item i {
+    font-size: 2rem;
+    color: #f44336;
+}
+
+.doc-item span {
+    flex: 1;
+    font-size: 0.85rem;
+    word-break: break-all;
+}
+
+.view-link, .delete-link {
+    padding: 4px 8px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-size: 0.75rem;
+}
+
+.view-link {
+    background: #2196F3;
+    color: white;
+}
+
+.delete-link {
+    background: #f44336;
+    color: white;
+}
+
+.file-preview {
+    margin-top: 15px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.preview-item {
+    background: #FDF5E6;
+    padding: 8px 12px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+}
+
+.preview-item button {
+    background: #f44336;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.form-actions {
+    display: flex;
+    gap: 15px;
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid #F0E0CC;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #8B4513, #A0522D);
+    color: white;
+    border: none;
+    padding: 12px 30px;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(139,69,19,0.3);
+}
+
+.btn-secondary {
+    background: white;
+    color: #8B4513;
+    border: 2px solid #8B4513;
+    padding: 12px 30px;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-secondary:hover {
+    background: #8B4513;
+    color: white;
+}
+
+@media (max-width: 768px) {
+    .form-card {
+        padding: 25px;
+    }
+
+    .create-post-header h1 {
+        font-size: 1.8rem;
+    }
+
+    .form-actions {
+        flex-direction: column;
+    }
+    
+    .current-media {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
+<script>
+// File preview
+document.getElementById('media_files').addEventListener('change', function(e) {
+    const preview = document.getElementById('filePreview');
+    preview.innerHTML = '';
+    const files = Array.from(this.files);
+
+    files.forEach(file => {
+        const previewItem = document.createElement('div');
+        previewItem.className = 'preview-item';
+        previewItem.innerHTML = `
+            <i class="fas fa-file"></i>
+            <span>${file.name}</span>
+            <small>(${(file.size / 1024).toFixed(1)} KB)</small>
+            <button onclick="this.parentElement.remove()">✖</button>
+        `;
+        preview.appendChild(previewItem);
+    });
+});
+</script>
+{% endblock %}
