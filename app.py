@@ -8,6 +8,9 @@ import os
 import requests
 import json
 from dotenv import load_dotenv
+import cloudinary
+import cloudinary.uploader
+import cloudinary.api
 
 load_dotenv()
 
@@ -26,6 +29,13 @@ ALLOWED_EXTENSIONS = {
     'mp4', 'webm',  # videos
     'pdf'  # documents
 }
+
+# Configure Cloudinary
+cloudinary.config(
+    cloud_name=os.environ.get('CLOUDINARY_CLOUD_NAME', 'dmdkogwxs'),
+    api_key=os.environ.get('CLOUDINARY_API_KEY', '671216843669979'),
+    api_secret=os.environ.get('CLOUDINARY_API_SECRET', 'Sahhyc9It7T3ZQ938Sl1aRFl9mA')
+)
 
 # Admin info from requirements
 ADMIN_INFO = {
@@ -54,10 +64,10 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(200), nullable=False)
     is_admin = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    
+
     comments = db.relationship('Comment', backref='author', lazy=True, cascade='all, delete-orphan')
     reactions = db.relationship('Reaction', backref='user', lazy=True, cascade='all, delete-orphan')
-    
+
     def __repr__(self):
         return f'<User {self.username}>'
 
@@ -65,9 +75,9 @@ class Category(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(50), unique=True, nullable=False)
     logo = db.Column(db.String(200), nullable=True)
-    
+
     posts = db.relationship('Post', backref='category', lazy=True, cascade='all, delete-orphan')
-    
+
     def __repr__(self):
         return f'<Category {self.name}>'
 
@@ -78,11 +88,11 @@ class Post(db.Model):
     category_id = db.Column(db.Integer, db.ForeignKey('category.id'), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     comments = db.relationship('Comment', backref='post', lazy=True, cascade='all, delete-orphan')
     reactions = db.relationship('Reaction', backref='post', lazy=True, cascade='all, delete-orphan')
     media = db.relationship('Media', backref='post', lazy=True, cascade='all, delete-orphan')
-    
+
     def __repr__(self):
         return f'<Post {self.title}>'
 
@@ -92,7 +102,7 @@ class Comment(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     post_id = db.Column(db.Integer, db.ForeignKey('post.id'), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    
+
     def __repr__(self):
         return f'<Comment by User {self.user_id} on Post {self.post_id}>'
 
@@ -102,9 +112,9 @@ class Reaction(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     post_id = db.Column(db.Integer, db.ForeignKey('post.id'), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    
+
     __table_args__ = (db.UniqueConstraint('user_id', 'post_id', name='unique_user_post_reaction'),)
-    
+
     def __repr__(self):
         return f'<Reaction {self.emoji} by User {self.user_id} on Post {self.post_id}>'
 
@@ -115,7 +125,7 @@ class Media(db.Model):
     file_type = db.Column(db.String(50), nullable=False)
     post_id = db.Column(db.Integer, db.ForeignKey('post.id'), nullable=False)
     uploaded_at = db.Column(db.DateTime, default=datetime.utcnow)
-    
+
     def __repr__(self):
         return f'<Media {self.filename}>'
 
@@ -125,30 +135,35 @@ def allowed_file(filename):
 
 def save_file(file, post_id):
     if file and allowed_file(file.filename):
-        filename = secure_filename(file.filename)
-        ext = filename.rsplit('.', 1)[1].lower()
-        
-        if ext in ['png', 'jpg', 'jpeg', 'gif']:
-            subfolder = 'images'
-        elif ext in ['mp4', 'webm']:
-            subfolder = 'videos'
-        else:
-            subfolder = 'docs'
-        
-        upload_path = os.path.join(app.config['UPLOAD_FOLDER'], subfolder)
-        os.makedirs(upload_path, exist_ok=True)
-        
-        filepath = os.path.join(upload_path, filename)
-        file.save(filepath)
-        
-        media = Media(
-            filename=filename,
-            file_path=f'uploads/{subfolder}/{filename}',
-            file_type=subfolder,
-            post_id=post_id
-        )
-        db.session.add(media)
-        return True
+        try:
+            # Determine resource type for Cloudinary
+            ext = file.filename.rsplit('.', 1)[1].lower()
+            if ext in ['png', 'jpg', 'jpeg', 'gif']:
+                resource_type = "image"
+            elif ext in ['mp4', 'webm']:
+                resource_type = "video"
+            else:
+                resource_type = "raw"  # For PDFs
+            
+            # Upload to Cloudinary
+            upload_result = cloudinary.uploader.upload(
+                file,
+                folder=f"iae_exam_info/post_{post_id}",
+                resource_type=resource_type
+            )
+            
+            # Save to database with Cloudinary URL
+            media = Media(
+                filename=file.filename,
+                file_path=upload_result['secure_url'],
+                file_type=resource_type,
+                post_id=post_id
+            )
+            db.session.add(media)
+            return True
+        except Exception as e:
+            print(f"Cloudinary upload error: {e}")
+            return False
     return False
 
 @login_manager.user_loader
@@ -172,28 +187,28 @@ def register():
         username = request.form.get('username')
         email = request.form.get('email')
         password = request.form.get('password')
-        
+
         if User.query.filter_by(username=username).first():
             flash('Username already exists', 'danger')
             return redirect(url_for('register'))
-        
+
         if User.query.filter_by(email=email).first():
             flash('Email already registered', 'danger')
             return redirect(url_for('register'))
-        
+
         user = User(
             username=username,
             email=email,
             password_hash=generate_password_hash(password),
             is_admin=False
         )
-        
+
         db.session.add(user)
         db.session.commit()
-        
+
         flash('Registration successful! Please login.', 'success')
         return redirect(url_for('login'))
-    
+
     return render_template('register.html')
 
 @app.route('/login', methods=['GET', 'POST'])
@@ -201,19 +216,19 @@ def login():
     if request.method == 'POST':
         username = request.form.get('username')
         password = request.form.get('password')
-        
+
         user = User.query.filter_by(username=username).first()
-        
+
         if user and check_password_hash(user.password_hash, password):
             login_user(user)
-            
+
             if user.is_admin:
                 return redirect(url_for('admin_dashboard'))
             else:
                 return redirect(url_for('user_dashboard'))
         else:
             flash('Invalid username or password', 'danger')
-    
+
     return render_template('login.html')
 
 @app.route('/logout')
@@ -236,10 +251,10 @@ def contact_admin():
     name = request.form.get('name')
     email = request.form.get('email')
     message = request.form.get('message')
-    
+
     whatsapp_msg = f"Name: {name}%0AEmail: {email}%0AMessage: {message}"
     whatsapp_url = f"https://wa.me/{ADMIN_INFO['phone']}?text={whatsapp_msg}"
-    
+
     return jsonify({'whatsapp_url': whatsapp_url})
 
 @app.route('/admin-dashboard')
@@ -248,15 +263,15 @@ def admin_dashboard():
     if not current_user.is_admin:
         flash('Access denied', 'danger')
         return redirect(url_for('index'))
-    
+
     posts = Post.query.order_by(Post.created_at.desc()).all()
     categories = Category.query.all()
     user_count = User.query.count()
     comment_count = Comment.query.count()
     reaction_count = Reaction.query.count()
-    
-    return render_template('admin_dashboard.html', 
-                         posts=posts, 
+
+    return render_template('admin_dashboard.html',
+                         posts=posts,
                          categories=categories,
                          user_count=user_count,
                          comment_count=comment_count,
@@ -268,14 +283,14 @@ def create_post():
     if not current_user.is_admin:
         flash('Access denied', 'danger')
         return redirect(url_for('index'))
-    
+
     categories = Category.query.all()
-    
+
     if request.method == 'POST':
         title = request.form.get('title')
         content = request.form.get('content')
         category_id = request.form.get('category_id')
-        
+
         post = Post(
             title=title,
             content=content,
@@ -283,16 +298,16 @@ def create_post():
         )
         db.session.add(post)
         db.session.flush()
-        
+
         files = request.files.getlist('media_files')
         for file in files:
             if file and file.filename:
                 save_file(file, post.id)
-        
+
         db.session.commit()
         flash('Post created successfully!', 'success')
         return redirect(url_for('admin_dashboard'))
-    
+
     return render_template('create_post.html', categories=categories)
 
 @app.route('/edit-post/<int:post_id>', methods=['GET', 'POST'])
@@ -301,25 +316,25 @@ def edit_post(post_id):
     if not current_user.is_admin:
         flash('Access denied', 'danger')
         return redirect(url_for('index'))
-    
+
     post = Post.query.get_or_404(post_id)
     categories = Category.query.all()
-    
+
     if request.method == 'POST':
         post.title = request.form.get('title')
         post.content = request.form.get('content')
         post.category_id = request.form.get('category_id')
         post.updated_at = datetime.utcnow()
-        
+
         files = request.files.getlist('media_files')
         for file in files:
             if file and file.filename:
                 save_file(file, post.id)
-        
+
         db.session.commit()
         flash('Post updated successfully!', 'success')
         return redirect(url_for('admin_dashboard'))
-    
+
     return render_template('edit_post.html', post=post, categories=categories)
 
 @app.route('/delete-post/<int:post_id>')
@@ -328,14 +343,20 @@ def delete_post(post_id):
     if not current_user.is_admin:
         flash('Access denied', 'danger')
         return redirect(url_for('index'))
-    
+
     post = Post.query.get_or_404(post_id)
-    
+
+    # Delete associated media from Cloudinary
     for media in post.media:
-        filepath = media.file_path
-        if os.path.exists(filepath):
-            os.remove(filepath)
-    
+        try:
+            # Extract public_id from Cloudinary URL
+            if 'cloudinary.com' in media.file_path:
+                public_id = media.file_path.split('/')[-1].split('.')[0]
+                folder = f"iae_exam_info/post_{post_id}"
+                cloudinary.uploader.destroy(f"{folder}/{public_id}", resource_type=media.file_type)
+        except:
+            pass
+
     db.session.delete(post)
     db.session.commit()
     flash('Post deleted successfully!', 'success')
@@ -347,12 +368,18 @@ def delete_media(media_id):
     if not current_user.is_admin:
         flash('Access denied', 'danger')
         return redirect(url_for('index'))
-    
+
     media = Media.query.get_or_404(media_id)
-    filepath = media.file_path
-    if os.path.exists(filepath):
-        os.remove(filepath)
     
+    # Delete from Cloudinary
+    try:
+        if 'cloudinary.com' in media.file_path:
+            public_id = media.file_path.split('/')[-1].split('.')[0]
+            folder = f"iae_exam_info/post_{media.post_id}"
+            cloudinary.uploader.destroy(f"{folder}/{public_id}", resource_type=media.file_type)
+    except:
+        pass
+
     db.session.delete(media)
     db.session.commit()
     flash('Media deleted successfully!', 'success')
@@ -362,15 +389,15 @@ def delete_media(media_id):
 def view_post(post_id):
     post = Post.query.get_or_404(post_id)
     comments = Comment.query.filter_by(post_id=post_id).order_by(Comment.created_at.desc()).all()
-    
+
     reaction_counts = {}
     for emoji in ['👍', '❤️', '😎', '🔥', '🙏']:
         reaction_counts[emoji] = Reaction.query.filter_by(post_id=post_id, emoji=emoji).count()
-    
+
     user_reaction = None
     if current_user.is_authenticated:
         user_reaction = Reaction.query.filter_by(post_id=post_id, user_id=current_user.id).first()
-    
+
     return render_template('post.html', post=post, comments=comments,
                          reaction_counts=reaction_counts, user_reaction=user_reaction)
 
@@ -395,7 +422,7 @@ def add_reaction(post_id):
     emoji = request.form.get('emoji')
     if emoji in ['👍', '❤️', '😎', '🔥', '🙏']:
         existing = Reaction.query.filter_by(post_id=post_id, user_id=current_user.id).first()
-        
+
         if existing:
             if existing.emoji == emoji:
                 db.session.delete(existing)
@@ -408,9 +435,9 @@ def add_reaction(post_id):
                 post_id=post_id
             )
             db.session.add(reaction)
-        
+
         db.session.commit()
-    
+
     return redirect(url_for('view_post', post_id=post_id))
 
 @app.route('/chat', methods=['GET', 'POST'])
@@ -420,15 +447,15 @@ def chat():
         data = request.get_json()
         user_message = data.get('message', '')
         model = data.get('model', 'llama-3.3-70b-versatile')
-        
+
         GROQ_API_KEY = os.environ.get('GROQ_API_KEY')
         url = "https://api.groq.com/openai/v1/chat/completions"
-        
+
         headers = {
             "Authorization": f"Bearer {GROQ_API_KEY}",
             "Content-Type": "application/json"
         }
-        
+
         payload = {
             "model": model,
             "messages": [
@@ -444,9 +471,9 @@ def chat():
             "temperature": 0.7,
             "max_tokens": 1000
         }
-        
+
         models = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768', 'gemma2-9b-it', 'llama-3.2-3b-preview']
-        
+
         try:
             for m in models:
                 payload['model'] = m
@@ -455,22 +482,18 @@ def chat():
                     result = response.json()
                     ai_response = result['choices'][0]['message']['content']
                     return jsonify({'response': ai_response, 'model': m})
-            
+
             return jsonify({'error': 'All models failed'}), 500
-        
+
         except Exception as e:
             return jsonify({'error': str(e)}), 500
-    
+
     return render_template('chat.html')
 
 @app.route('/uploads/<subfolder>/<filename>')
 def uploaded_file(subfolder, filename):
-    """Serve uploaded files from uploads folder"""
-    filepath = os.path.join('uploads', subfolder, filename)
-    if os.path.exists(filepath):
-        return send_from_directory('uploads', f'{subfolder}/{filename}')
-    else:
-        return jsonify({'error': 'File not found'}), 404
+    """Fallback for local uploads - files now served from Cloudinary"""
+    return jsonify({'error': 'Files are now served from Cloudinary. Please re-upload.'}), 404
 
 @app.route('/admin-stats')
 @login_required
@@ -488,7 +511,7 @@ def admin_stats():
 def init_db():
     with app.app_context():
         db.create_all()
-        
+
         categories = [
             ('WAEC', 'waec.jpg'),
             ('JAMB', 'jamb.jpg'),
@@ -500,15 +523,15 @@ def init_db():
             ('WAEC GCE', 'waec_gce.jpg'),
             ('NABTEB GCE', 'nabteb_gce.jpg')
         ]
-        
+
         for cat_name, logo in categories:
             if not Category.query.filter_by(name=cat_name).first():
                 category = Category(name=cat_name, logo=f'logos/{logo}')
                 db.session.add(category)
-        
+
         admin_username = os.environ.get('ADMIN_USERNAME', 'moses_daniel')
         admin_password = os.environ.get('ADMIN_PASSWORD', 'Admin@IAE2026Strong!')
-        
+
         if not User.query.filter_by(username=admin_username).first():
             admin = User(
                 username=admin_username,
@@ -517,7 +540,7 @@ def init_db():
                 is_admin=True
             )
             db.session.add(admin)
-        
+
         db.session.commit()
         print("✅ Database initialized successfully!")
 

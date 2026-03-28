@@ -42,20 +42,20 @@
                     <div class="current-media">
                         {% for media in post.media %}
                         <div class="media-item">
-                            {% if media.file_type == 'images' %}
-                                <img src="/uploads/{{ media.file_type }}/{{ media.filename }}" alt="{{ media.filename }}">
-                                <a href="/uploads/{{ media.file_type }}/{{ media.filename }}" download class="download-media" title="Download">
+                            {% if media.file_type == 'image' %}
+                                <img src="{{ media.file_path }}" alt="{{ media.filename }}">
+                                <a href="{{ media.file_path }}" download class="download-media" title="Download">
                                     <i class="fas fa-download"></i>
                                 </a>
-                            {% elif media.file_type == 'videos' %}
+                            {% elif media.file_type == 'video' %}
                                 <video controls>
-                                    <source src="/uploads/{{ media.file_type }}/{{ media.filename }}" type="video/mp4">
+                                    <source src="{{ media.file_path }}" type="video/mp4">
                                 </video>
                             {% else %}
                                 <div class="doc-item">
                                     <i class="fas fa-file-pdf"></i>
                                     <span>{{ media.filename }}</span>
-                                    <a href="/uploads/{{ media.file_type }}/{{ media.filename }}" target="_blank" class="view-link">View</a>
+                                    <a href="{{ media.file_path }}" target="_blank" class="view-link">View</a>
                                     <a href="{{ url_for('delete_media', media_id=media.id) }}" class="delete-link" onclick="return confirm('Delete this file?')">Delete</a>
                                 </div>
                             {% endif %}
@@ -337,7 +337,7 @@
     .form-actions {
         flex-direction: column;
     }
-    
+
     .current-media {
         grid-template-columns: 1fr;
     }

@@ -3,6 +3,7 @@ Flask-SQLAlchemy
 Flask-Login
 psycopg2-binary
 python-dotenv
+cloudinary
 Werkzeug
 requests
 gunicorn
