@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session, send_from_directory
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, session, send_from_directory, make_response
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -121,10 +121,11 @@ class Reaction(db.Model):
 class Media(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     filename = db.Column(db.String(200), nullable=False)
-    file_path = db.Column(db.String(500), nullable=False)
+    file_path = db.Column(db.String(500), nullable=True)  # Change to nullable=True
     file_type = db.Column(db.String(50), nullable=False)
     post_id = db.Column(db.Integer, db.ForeignKey('post.id'), nullable=False)
     uploaded_at = db.Column(db.DateTime, default=datetime.utcnow)
+    file_data = db.Column(db.LargeBinary, nullable=True)
 
     def __repr__(self):
         return f'<Media {self.filename}>'
@@ -136,33 +137,48 @@ def allowed_file(filename):
 def save_file(file, post_id):
     if file and allowed_file(file.filename):
         try:
-            # Determine resource type for Cloudinary
             ext = file.filename.rsplit('.', 1)[1].lower()
+            
+            # Images and videos go to Cloudinary
             if ext in ['png', 'jpg', 'jpeg', 'gif']:
-                resource_type = "image"
+                upload_result = cloudinary.uploader.upload(
+                    file,
+                    folder=f"iae_exam_info/post_{post_id}",
+                    resource_type="image"
+                )
+                media = Media(
+                    filename=file.filename,
+                    file_path=upload_result['secure_url'],
+                    file_type='image',
+                    post_id=post_id
+                )
             elif ext in ['mp4', 'webm']:
-                resource_type = "video"
+                upload_result = cloudinary.uploader.upload(
+                    file,
+                    folder=f"iae_exam_info/post_{post_id}",
+                    resource_type="video"
+                )
+                media = Media(
+                    filename=file.filename,
+                    file_path=upload_result['secure_url'],
+                    file_type='video',
+                    post_id=post_id
+                )
             else:
-                resource_type = "raw"  # For PDFs
+                # PDFs go to database
+                media = Media(
+                    filename=file.filename,
+                    file_path=None,
+                    file_type='pdf',
+                    post_id=post_id,
+                    file_data=file.read()
+                )
             
-            # Upload to Cloudinary
-            upload_result = cloudinary.uploader.upload(
-                file,
-                folder=f"iae_exam_info/post_{post_id}",
-                resource_type=resource_type
-            )
-            
-            # Save to database with Cloudinary URL
-            media = Media(
-                filename=file.filename,
-                file_path=upload_result['secure_url'],
-                file_type=resource_type,
-                post_id=post_id
-            )
             db.session.add(media)
+            print(f"✅ Uploaded: {file.filename} as {media.file_type}")
             return True
         except Exception as e:
-            print(f"Cloudinary upload error: {e}")
+            print(f"Upload error: {e}")
             return False
     return False
 
@@ -266,6 +282,7 @@ def admin_dashboard():
 
     posts = Post.query.order_by(Post.created_at.desc()).all()
     categories = Category.query.all()
+    users = User.query.all()
     user_count = User.query.count()
     comment_count = Comment.query.count()
     reaction_count = Reaction.query.count()
@@ -273,6 +290,7 @@ def admin_dashboard():
     return render_template('admin_dashboard.html',
                          posts=posts,
                          categories=categories,
+                         users=users,
                          user_count=user_count,
                          comment_count=comment_count,
                          reaction_count=reaction_count)
@@ -346,16 +364,15 @@ def delete_post(post_id):
 
     post = Post.query.get_or_404(post_id)
 
-    # Delete associated media from Cloudinary
+    # Delete associated media
     for media in post.media:
-        try:
-            # Extract public_id from Cloudinary URL
-            if 'cloudinary.com' in media.file_path:
+        if media.file_type in ['image', 'video'] and media.file_path and 'cloudinary.com' in media.file_path:
+            try:
                 public_id = media.file_path.split('/')[-1].split('.')[0]
                 folder = f"iae_exam_info/post_{post_id}"
                 cloudinary.uploader.destroy(f"{folder}/{public_id}", resource_type=media.file_type)
-        except:
-            pass
+            except:
+                pass
 
     db.session.delete(post)
     db.session.commit()
@@ -370,15 +387,15 @@ def delete_media(media_id):
         return redirect(url_for('index'))
 
     media = Media.query.get_or_404(media_id)
-    
-    # Delete from Cloudinary
-    try:
-        if 'cloudinary.com' in media.file_path:
+
+    # Delete from Cloudinary if it's an image/video
+    if media.file_type in ['image', 'video'] and media.file_path and 'cloudinary.com' in media.file_path:
+        try:
             public_id = media.file_path.split('/')[-1].split('.')[0]
             folder = f"iae_exam_info/post_{media.post_id}"
             cloudinary.uploader.destroy(f"{folder}/{public_id}", resource_type=media.file_type)
-    except:
-        pass
+        except:
+            pass
 
     db.session.delete(media)
     db.session.commit()
@@ -440,6 +457,16 @@ def add_reaction(post_id):
 
     return redirect(url_for('view_post', post_id=post_id))
 
+@app.route('/pdf/<int:media_id>')
+def serve_pdf(media_id):
+    media = Media.query.get_or_404(media_id)
+    if media.file_type == 'pdf' and media.file_data:
+        response = make_response(media.file_data)
+        response.headers.set('Content-Type', 'application/pdf')
+        response.headers.set('Content-Disposition', f'inline; filename={media.filename}')
+        return response
+    return 'File not found', 404
+
 @app.route('/chat', methods=['GET', 'POST'])
 @login_required
 def chat():
@@ -492,8 +519,8 @@ def chat():
 
 @app.route('/uploads/<subfolder>/<filename>')
 def uploaded_file(subfolder, filename):
-    """Fallback for local uploads - files now served from Cloudinary"""
-    return jsonify({'error': 'Files are now served from Cloudinary. Please re-upload.'}), 404
+    """Fallback for local uploads - files now served from Cloudinary or DB"""
+    return jsonify({'error': 'File not found'}), 404
 
 @app.route('/admin-stats')
 @login_required
@@ -506,6 +533,25 @@ def admin_stats():
         'comments': Comment.query.count(),
         'reactions': Reaction.query.count()
     })
+
+@app.route('/make-admin/<int:user_id>')
+@login_required
+def make_admin(user_id):
+    # Only master admin (original admin) can manage admins
+    if current_user.username != 'moses_daniel':
+        flash('Only the master admin can manage admin privileges', 'danger')
+        return redirect(url_for('admin_dashboard'))
+    
+    user = User.query.get_or_404(user_id)
+    if user.is_admin:
+        user.is_admin = False
+        flash(f'{user.username} is no longer an admin', 'info')
+    else:
+        user.is_admin = True
+        flash(f'{user.username} is now an admin!', 'success')
+    
+    db.session.commit()
+    return redirect(url_for('admin_dashboard'))
 
 # ==================== DATABASE INITIALIZATION ====================
 def init_db():

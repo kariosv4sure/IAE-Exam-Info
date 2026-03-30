@@ -51,14 +51,14 @@
                             <source src="{{ media.file_path }}" type="video/mp4">
                             Your browser does not support the video tag.
                         </video>
-                    {% elif media.file_type == 'raw' %}
+                    {% elif media.file_type == 'pdf' %}
                         <div class="doc-preview">
                             <i class="fas fa-file-pdf"></i>
                             <span>{{ media.filename }}</span>
-                            <a href="{{ media.file_path }}?fl=attachment" download="{{ media.filename }}" class="view-doc">
+                            <a href="{{ url_for('serve_pdf', media_id=media.id) }}" target="_blank" class="view-doc">
                                 <i class="fas fa-eye"></i> View
                             </a>
-                            <a href="{{ media.file_path }}?fl=attachment" download="{{ media.filename }}" class="download-doc">
+                            <a href="{{ url_for('serve_pdf', media_id=media.id) }}" download="{{ media.filename }}" class="download-doc">
                                 <i class="fas fa-download"></i> Download
                             </a>
                         </div>
